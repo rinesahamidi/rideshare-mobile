@@ -2,7 +2,7 @@ import "server-only";
 import { getSql } from "./db";
 import { profiliIm } from "./lejet";
 
-export type StatusiKerkeses = "ne_pritje" | "pranuar";
+export type StatusiKerkeses = "ne_pritje" | "pranuar" | "refuzuar";
 
 export type KerkesaPamje = {
   id: string;
@@ -99,6 +99,9 @@ export async function dergoKerkesen(udhetimiId: string): Promise<Gjendja | Gabim
 // - vetëm kërkesa 'ne_pritje' kalon në 'pranuar' → pranimi i dytë nuk ul vendet sërish;
 // - vetëm nëse vende > 0 → me 0 vende nuk konfirmohet vend i ri;
 // - FOR UPDATE: dy pranime të njëkohshme serializohen; i dyti e sheh statusin e ri.
+// Java 11: në të njëjtën deklaratë krijohet edhe njoftimi për udhëtarin. Njoftimi
+// shtohet vetëm kur pranimi ndodhi realisht; UNIQUE (kerkesa_id, lloji) + ON CONFLICT
+// garanton që pranimi i përsëritur nuk krijon rekord të dytë.
 export async function pranoKerkesen(kerkesaId: string): Promise<Gjendja | Gabim> {
   const p = await profiliIm();
   if (!p) return "hyr";
@@ -115,10 +118,16 @@ export async function pranoKerkesen(kerkesaId: string): Promise<Gjendja | Gabim>
       UPDATE udhetimet SET vende = vende - 1
       WHERE id = (SELECT udhetimi_id FROM k) AND vende > 0
       RETURNING id
+    ), pranimi AS (
+      UPDATE kerkesat SET statusi = 'pranuar', ndryshuar = now()
+      WHERE id = (SELECT id FROM k) AND EXISTS (SELECT 1 FROM vendi)
+      RETURNING id, udhetimi_id, udhetari_id
+    ), njoftimi AS (
+      INSERT INTO njoftimet (marresi_id, kerkesa_id, lloji)
+      SELECT udhetari_id, id, 'pranuar' FROM pranimi
+      ON CONFLICT (kerkesa_id, lloji) DO NOTHING
     )
-    UPDATE kerkesat SET statusi = 'pranuar', ndryshuar = now()
-    WHERE id = (SELECT id FROM k) AND EXISTS (SELECT 1 FROM vendi)
-    RETURNING udhetimi_id`;
+    SELECT udhetimi_id FROM pranimi`;
   if (ndryshuar.length === 1) return lexoGjendjen(String(ndryshuar[0].udhetimi_id));
 
   // Asgjë s'ndryshoi: gjej arsyen pa ndryshuar të dhënat.
@@ -129,9 +138,43 @@ export async function pranoKerkesen(kerkesaId: string): Promise<Gjendja | Gabim>
   const r = rows[0];
   if (!r) return "nuk-ekziston";
   if (r.shofer_id !== p.id) return "ndaluar";
-  // Pranim i përsëritur: rezultati është i njëjtë, vendet nuk ulen përsëri.
-  if (r.statusi === "pranuar") return lexoGjendjen(String(r.udhetimi_id));
+  // Pranim i përsëritur (ose kërkesë e refuzuar): asgjë nuk ndryshon, vendet nuk ulen.
+  if (r.statusi !== "ne_pritje") return lexoGjendjen(String(r.udhetimi_id));
   return "plot";
+}
+
+// Shoferi pronar refuzon një kërkesë në pritje. Vendet nuk ndryshojnë.
+// Statusi dhe njoftimi për udhëtarin ruhen në të njëjtën deklaratë SQL;
+// refuzimi i përsëritur nuk krijon njoftim të dytë.
+export async function refuzoKerkesen(kerkesaId: string): Promise<Gjendja | Gabim> {
+  const p = await profiliIm();
+  if (!p) return "hyr";
+  if (!ID.test(kerkesaId)) return "fushe";
+  const sql = getSql();
+  const ndryshuar = await sql`
+    WITH refuzimi AS (
+      UPDATE kerkesat kk SET statusi = 'refuzuar', ndryshuar = now()
+      FROM udhetimet u
+      WHERE kk.id = ${kerkesaId} AND kk.statusi = 'ne_pritje'
+        AND u.id = kk.udhetimi_id AND u.shofer_id = ${p.id}
+      RETURNING kk.id, kk.udhetimi_id, kk.udhetari_id
+    ), njoftimi AS (
+      INSERT INTO njoftimet (marresi_id, kerkesa_id, lloji)
+      SELECT udhetari_id, id, 'refuzuar' FROM refuzimi
+      ON CONFLICT (kerkesa_id, lloji) DO NOTHING
+    )
+    SELECT udhetimi_id FROM refuzimi`;
+  if (ndryshuar.length === 1) return lexoGjendjen(String(ndryshuar[0].udhetimi_id));
+
+  const rows = await sql`
+    SELECT k.udhetimi_id, u.shofer_id
+    FROM kerkesat k JOIN udhetimet u ON u.id = k.udhetimi_id
+    WHERE k.id = ${kerkesaId}`;
+  const r = rows[0];
+  if (!r) return "nuk-ekziston";
+  if (r.shofer_id !== p.id) return "ndaluar";
+  // Kërkesa ishte përgjigjur më parë: kthe gjendjen pa ndryshuar asgjë.
+  return lexoGjendjen(String(r.udhetimi_id));
 }
 
 export const statusiHttp: Record<Gabim, number> = {

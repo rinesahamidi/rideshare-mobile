@@ -1,10 +1,11 @@
-import { dergoKerkesen, pranoKerkesen, statusiHttp } from "@/lib/kerkesat";
+import { dergoKerkesen, pranoKerkesen, refuzoKerkesen, statusiHttp } from "@/lib/kerkesat";
 
 export const dynamic = "force-dynamic";
 const pa_cache = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 
 // POST { veprimi: "dergo", udhetimiId }  → udhëtari dërgon kërkesën
 // POST { veprimi: "prano", kerkesaId }   → shoferi pronar e pranon
+// POST { veprimi: "refuzo", kerkesaId }  → shoferi pronar e refuzon
 // Identiteti merret gjithmonë nga sesioni.
 export async function POST(request: Request) {
   let trupi: { veprimi?: unknown; udhetimiId?: unknown; kerkesaId?: unknown };
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
     const r =
       trupi?.veprimi === "dergo" ? await dergoKerkesen(String(trupi.udhetimiId ?? ""))
       : trupi?.veprimi === "prano" ? await pranoKerkesen(String(trupi.kerkesaId ?? ""))
+      : trupi?.veprimi === "refuzo" ? await refuzoKerkesen(String(trupi.kerkesaId ?? ""))
       : "fushe";
     if (typeof r === "string") return Response.json({ error: r }, { status: statusiHttp[r], headers: pa_cache });
     return Response.json(r, { headers: pa_cache });

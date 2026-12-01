@@ -1,7 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type Kerkesa = { id: string; udhetari: string; statusi: "ne_pritje" | "pranuar" };
+type Kerkesa = { id: string; udhetari: string; statusi: "ne_pritje" | "pranuar" | "refuzuar" };
+
+const tekstiStatusit = (s: Kerkesa["statusi"]) =>
+  s === "pranuar" ? "U pranua" : s === "refuzuar" ? "U refuzua" : "Në pritje";
 type Gjendja = {
   udhetimi: { id: string; nisja: string; destinacioni: string; ora: string; shoferi: string; vende: number };
   roli: "pronar" | "udhetar";
@@ -163,19 +166,31 @@ export function GjendjaUdhetimit({ udhetimiId }: { udhetimiId: string }) {
             <div className="sync-kutia kerkesa">
               <p className="sync-etiketa">KËRKESA E {k.udhetari.toUpperCase()}</p>
               <p className="sync-statusi" data-statusi={k.statusi} data-testid="request-status">
-                {k.statusi === "pranuar" ? "U pranua" : "Në pritje"}
+                {tekstiStatusit(k.statusi)}
               </p>
             </div>
-            <button
-              className="sync-buton"
-              disabled={k.statusi === "pranuar" || neDergim || offline || udhetimi.vende <= 0}
-              onClick={() => vepro({ veprimi: "prano", kerkesaId: k.id }, "Pranimi u ruajt në server.")}
-            >
-              {k.statusi === "pranuar" ? "Pranimi u ruajt"
-                : neDergim ? "Po ruhet…"
-                : udhetimi.vende <= 0 ? "Nuk ka vende"
-                : "Prano kërkesën"}
-            </button>
+            {k.statusi === "ne_pritje" ? (
+              <>
+                <button
+                  className="sync-buton"
+                  disabled={neDergim || offline || udhetimi.vende <= 0}
+                  onClick={() => vepro({ veprimi: "prano", kerkesaId: k.id }, "Pranimi u ruajt në server.")}
+                >
+                  {neDergim ? "Po ruhet…" : udhetimi.vende <= 0 ? "Nuk ka vende" : "Prano kërkesën"}
+                </button>
+                <button
+                  className="sync-buton refuzo"
+                  disabled={neDergim || offline}
+                  onClick={() => vepro({ veprimi: "refuzo", kerkesaId: k.id }, "Refuzimi u ruajt në server.")}
+                >
+                  Refuzo kërkesën
+                </button>
+              </>
+            ) : (
+              <button className="sync-buton" disabled>
+                {k.statusi === "pranuar" ? "Pranimi u ruajt" : "Refuzimi u ruajt"}
+              </button>
+            )}
           </div>
         ))
       ) : (
@@ -183,7 +198,7 @@ export function GjendjaUdhetimit({ udhetimiId }: { udhetimiId: string }) {
           <div className="sync-kutia kerkesa">
             <p className="sync-etiketa">KËRKESA IME</p>
             <p className="sync-statusi" data-statusi={imja?.statusi ?? "asnje"} data-testid="request-status">
-              {!imja ? "Pa kërkesë" : imja.statusi === "pranuar" ? "U pranua" : "Në pritje"}
+              {!imja ? "Pa kërkesë" : tekstiStatusit(imja.statusi)}
             </p>
           </div>
           <button
@@ -192,6 +207,7 @@ export function GjendjaUdhetimit({ udhetimiId }: { udhetimiId: string }) {
             onClick={() => vepro({ veprimi: "dergo", udhetimiId: udhetimi.id }, "Kërkesa u ruajt në server.")}
           >
             {imja?.statusi === "pranuar" ? "Vendi u konfirmua"
+              : imja?.statusi === "refuzuar" ? "Kërkesa u refuzua"
               : imja ? "Kërkesa u dërgua"
               : neDergim ? "Po dërgohet…"
               : udhetimi.vende <= 0 ? "Nuk ka vende"
