@@ -17,11 +17,12 @@ const INTERVALI = 5000;
 
 const gabimet: Record<string, string> = {
   hyr: "Hyr në llogari për ta parë kërkesën.",
-  plot: "Nuk ka vende të lira.",
+  plot: "Nuk ka më vende të lira; kërkesa mbetet pa konfirmim.",
   pronari: "Je shoferi i këtij udhëtimi; nuk mund të kërkosh vend.",
-  ndaluar: "Vetëm shoferi pronar mund ta pranojë.",
-  "nuk-ekziston": "Udhëtimi ose kërkesa nuk ekziston.",
-  fushe: "Të dhëna të pavlefshme.",
+  ndaluar: "Pranimi kërkon shoferin pronar.",
+  pergjigjur: "Kjo kërkesë është refuzuar më parë; nuk mund të pranohet.",
+  "nuk-ekziston": "Udhëtimi ose kërkesa nuk ekziston. Rifresko listën.",
+  fushe: "ID e kërkesës nuk është e vlefshme.",
   databaza: "Serveri nuk u përgjigj. Provo përsëri.",
 };
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { getSql } from "./db";
 import { profiliIm } from "./lejet";
+import { ID_KERKESE, pranoNeDatabaze } from "./pranimi";
 
 export type StatusiKerkeses = "ne_pritje" | "pranuar" | "refuzuar";
 
@@ -27,7 +28,7 @@ export type Gjendja = {
   lexuar: string;
 };
 
-export type Gabim = "hyr" | "fushe" | "nuk-ekziston" | "ndaluar" | "plot" | "pronari";
+export type Gabim = "hyr" | "fushe" | "nuk-ekziston" | "ndaluar" | "plot" | "pronari" | "pergjigjur";
 
 const ID = /^\d{1,9}$/;
 
@@ -102,45 +103,15 @@ export async function dergoKerkesen(udhetimiId: string): Promise<Gjendja | Gabim
 // Java 11: në të njëjtën deklaratë krijohet edhe njoftimi për udhëtarin. Njoftimi
 // shtohet vetëm kur pranimi ndodhi realisht; UNIQUE (kerkesa_id, lloji) + ON CONFLICT
 // garanton që pranimi i përsëritur nuk krijon rekord të dytë.
+// Java 12: hyrja validohet para çdo leximi/shkrimi; pronari dhe vendet lexohen
+// nga databaza. Shkrimi i mbrojtur është te pranimi.ts (pranoNeDatabaze).
 export async function pranoKerkesen(kerkesaId: string): Promise<Gjendja | Gabim> {
   const p = await profiliIm();
   if (!p) return "hyr";
-  if (!ID.test(kerkesaId)) return "fushe";
-  const sql = getSql();
-  const ndryshuar = await sql`
-    WITH k AS (
-      SELECT kk.id, kk.udhetimi_id
-      FROM kerkesat kk JOIN udhetimet u ON u.id = kk.udhetimi_id
-      WHERE kk.id = ${kerkesaId} AND kk.statusi = 'ne_pritje'
-        AND u.shofer_id = ${p.id} AND u.vende > 0
-      FOR UPDATE OF kk, u
-    ), vendi AS (
-      UPDATE udhetimet SET vende = vende - 1
-      WHERE id = (SELECT udhetimi_id FROM k) AND vende > 0
-      RETURNING id
-    ), pranimi AS (
-      UPDATE kerkesat SET statusi = 'pranuar', ndryshuar = now()
-      WHERE id = (SELECT id FROM k) AND EXISTS (SELECT 1 FROM vendi)
-      RETURNING id, udhetimi_id, udhetari_id
-    ), njoftimi AS (
-      INSERT INTO njoftimet (marresi_id, kerkesa_id, lloji)
-      SELECT udhetari_id, id, 'pranuar' FROM pranimi
-      ON CONFLICT (kerkesa_id, lloji) DO NOTHING
-    )
-    SELECT udhetimi_id FROM pranimi`;
-  if (ndryshuar.length === 1) return lexoGjendjen(String(ndryshuar[0].udhetimi_id));
-
-  // Asgjë s'ndryshoi: gjej arsyen pa ndryshuar të dhënat.
-  const rows = await sql`
-    SELECT k.udhetimi_id, k.statusi, u.shofer_id, u.vende
-    FROM kerkesat k JOIN udhetimet u ON u.id = k.udhetimi_id
-    WHERE k.id = ${kerkesaId}`;
-  const r = rows[0];
-  if (!r) return "nuk-ekziston";
-  if (r.shofer_id !== p.id) return "ndaluar";
-  // Pranim i përsëritur (ose kërkesë e refuzuar): asgjë nuk ndryshon, vendet nuk ulen.
-  if (r.statusi !== "ne_pritje") return lexoGjendjen(String(r.udhetimi_id));
-  return "plot";
+  if (!ID_KERKESE.test(kerkesaId)) return "fushe";
+  const r = await pranoNeDatabaze(getSql(), kerkesaId, p.id);
+  if (!r.ok) return r.gabim;
+  return lexoGjendjen(r.udhetimiId);
 }
 
 // Shoferi pronar refuzon një kërkesë në pritje. Vendet nuk ndryshojnë.
@@ -184,4 +155,5 @@ export const statusiHttp: Record<Gabim, number> = {
   ndaluar: 403,
   pronari: 409,
   plot: 409,
+  pergjigjur: 409,
 };
