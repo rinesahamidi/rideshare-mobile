@@ -14,7 +14,7 @@ Përdor të njëjtën metrikë me të njëjtën njësi dhe kushtet e mësipërme
 | Versioni | Commit | Metrika / njësia | Matja 1 | Matja 2 | Matja 3 | Mediana |
 | --- | --- | --- | --- | --- | --- | --- |
 | Para | d29dd14 | LCP (s) | 0,76 | 0,61 | 0,62 | **0,62** |
-| Pas | (commit-i i ri) | LCP (s) | 0,82 | 0,77 | 0,77 | **0,77** |
+| Pas | 4178b2d | LCP (s) | 0,82 | 0,77 | 0,77 | **0,77** |
 
 LCP i vezhguar (pa simulim) nga te njejtat raporte: Para 0,69 · 0,85 · 0,89 → **0,85 s**, Pas 0,24 · 0,25 · 0,28 → **0,25 s**.
 
@@ -40,7 +40,7 @@ LCP i vezhguar (pa simulim) nga te njejtat raporte: Para 0,69 · 0,85 · 0,89 �
 
 ## Dorëzimi
 
-- Lidhja e Issue-t, pasi ta hapësh:
+- Lidhja e Issue-t, pasi ta hapësh: https://github.com/arbenl/arbenl-mobile-assignments-2026-2027/issues/1264
 - Çfarë korrigjova, nëse kërkoi korrigjim kontrolli:
 
 ## Ndihma nga AI (Artificial Intelligence – inteligjence artificiale)
