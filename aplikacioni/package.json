@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --env-file-if-exists=.env.local --test tests/pranim.test.mjs",
     "prova:java12": "node --env-file=.env.local scripts/prova-java12.ts"
   },
   "dependencies": {

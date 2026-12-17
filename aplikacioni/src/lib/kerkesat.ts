@@ -148,12 +148,5 @@ export async function refuzoKerkesen(kerkesaId: string): Promise<Gjendja | Gabim
   return lexoGjendjen(String(r.udhetimi_id));
 }
 
-export const statusiHttp: Record<Gabim, number> = {
-  hyr: 401,
-  fushe: 400,
-  "nuk-ekziston": 404,
-  ndaluar: 403,
-  pronari: 409,
-  plot: 409,
-  pergjigjur: 409,
-};
+// Java 14: tabela është te pranimi.ts që ta përdorë edhe testi (tests/pranim.test.mjs).
+export { statusiHttp } from "./pranimi";

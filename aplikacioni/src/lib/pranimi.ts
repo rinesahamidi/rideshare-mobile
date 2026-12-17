@@ -12,6 +12,17 @@ export type RezultatiPranimit =
   | { ok: true; udhetimiId: string; ndryshoi: boolean }
   | { ok: false; gabim: "fushe" | "nuk-ekziston" | "ndaluar" | "plot" | "pergjigjur" };
 
+// Kodi HTTP për çdo gabim (përdoret nga route-t dhe nga testi i Java 14).
+export const statusiHttp = {
+  hyr: 401,
+  fushe: 400,
+  "nuk-ekziston": 404,
+  ndaluar: 403,
+  pronari: 409,
+  plot: 409,
+  pergjigjur: 409,
+} as const satisfies Record<string, number>;
+
 // Statusi dhe vendet ndryshojnë në NJË deklaratë SQL (një transaksion):
 // ose ndryshojnë të dyja, ose asnjëra.
 // - FOR UPDATE bllokon kërkesën DHE udhëtimin; pranimi i dytë për të njëjtin udhëtim
